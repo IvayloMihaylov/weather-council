@@ -1,0 +1,11 @@
+.DS_Store
+._*
+*.log
+*.zip
+.env
+.env.*
+
+# Holds the Gemini key: never commit
+ai-store-*.php
+ai-lock-*.php
+*.tmp.php

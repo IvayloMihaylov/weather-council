@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather Council - forecast, model comparison and rain radar</title>
+<meta name="description" content="A personal weather display: when the rain starts and stops, today's hourly forecast, five weather models side by side, a 7-day outlook and live rain radar.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Weather Council">
+<meta name="theme-color" content="#edf0ee">
+<link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+<link rel="apple-touch-icon" href="./assets/icon-180.png">
+<link rel="preload" href="./assets/fonts/Switzer-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./assets/leaflet/leaflet.css">
+<link rel="stylesheet" href="./style.css?v=17">
+</head>
+<body>
+<a class="skip" href="#main">Skip to forecast</a>
+<div class="app">
+  <header class="top">
+    <h1 class="sr-only">Weather Council</h1>
+    <button class="loc" id="loc-btn" type="button" data-testid="button-location" aria-haspopup="dialog">
+      <span class="loc-ico" id="loc-ico"></span>
+      <span class="loc-text"><span class="loc-name" id="loc-name" data-testid="text-location">Ilford</span><span class="loc-sub" id="loc-sub">Home</span></span>
+    </button>
+    <div class="now" id="now" aria-live="polite" data-testid="status-current">
+      <div class="now-skel"><span class="skeleton sk-temp"></span><span class="skeleton sk-line"></span></div>
+    </div>
+    <button class="rain" id="rain-btn" type="button" data-testid="button-rain" aria-haspopup="dialog" aria-label="Rain">
+      <span class="rain-ico" id="rain-ico"></span>
+      <span class="rain-text"><span class="rain-head" id="rain-head" data-testid="text-rain">Rain</span><span class="rain-sub" id="rain-sub" data-testid="text-rain-sub">Loading</span></span>
+      <span class="rain-bars" id="rain-bars" aria-hidden="true"></span>
+    </button>
+    <div class="meta">
+      <div class="clock"><span class="clock-time" id="clock" data-testid="text-clock">--:--</span><span class="clock-date" id="clock-date"></span></div>
+      <div class="meta-row">
+        <span class="status" id="status" data-testid="status-updated">Loading forecast</span>
+        <button class="icon-btn" id="refresh-btn" type="button" aria-label="Refresh forecast now" title="Refresh now" data-testid="button-refresh"></button>
+        <button class="icon-btn" id="theme-btn" type="button" aria-label="Theme: follows the sun" title="Theme: follows the sun" data-testid="button-theme"></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="grid" id="main">
+    <section class="card brief" aria-labelledby="brief-title">
+      <div class="card-head">
+        <h2 id="brief-title" data-testid="text-brief-day">Today in brief</h2>
+        <button class="text-btn brief-src" id="ai-btn" type="button" data-testid="button-ai" aria-haspopup="dialog"></button>
+        <button class="icon-btn" id="rules-btn" type="button" data-testid="button-rules" aria-haspopup="dialog" aria-label="How it works" title="How it works"></button>
+      </div>
+      <div id="brief-body" data-testid="status-brief">
+        <div class="skeleton sk-head"></div><div class="skeleton sk-text"></div><div class="skeleton sk-text"></div><div class="skeleton sk-text short"></div>
+      </div>
+      <div class="models" id="models" data-testid="status-models">
+        <div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div><div class="skeleton sk-row"></div>
+      </div>
+    </section>
+
+    <section class="card chart-card" aria-labelledby="chart-title">
+      <div class="card-head">
+        <h2 id="chart-title" data-testid="text-chart-day">Today</h2>
+        <p class="day-sum" id="day-sum" data-testid="text-day-summary"></p>
+        <button class="text-btn" id="today-btn" type="button" hidden data-testid="button-back-today">Back to today</button>
+      </div>
+      <div class="legend" aria-hidden="true">
+        <span><i class="lg lg-temp"></i>Temp °C</span>
+        <span><i class="lg lg-feels"></i>Feels</span>
+        <span id="lg-band"><i class="lg lg-band"></i>Models</span>
+        <span><i class="lg lg-rain"></i>Rain mm</span>
+        <span><i class="lg lg-wind"></i>Wind km/h</span>
+        <span><i class="lg lg-gust"></i>Gusts</span>
+      </div>
+      <div class="chart-wrap" id="chart-wrap">
+        <div class="chart" id="chart" role="img" aria-label="Hourly forecast chart" data-testid="img-chart"><div class="skeleton sk-chart"></div></div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </section>
+
+    <section class="card week" aria-labelledby="week-title">
+      <h2 class="sr-only" id="week-title">Next 7 days</h2>
+      <div class="week-row" id="week" data-testid="list-week">
+        <div class="skeleton sk-day"></div><div class="skeleton sk-day"></div><div class="skeleton sk-day"></div><div class="skeleton sk-day"></div><div class="skeleton sk-day"></div><div class="skeleton sk-day"></div><div class="skeleton sk-day"></div>
+      </div>
+    </section>
+
+    <section class="card radar" aria-labelledby="radar-title">
+      <div class="card-head radar-head">
+        <h2 id="radar-title">Rain radar</h2>
+        <span class="radar-time" id="radar-time" data-testid="text-radar-time"></span>
+        <button class="icon-btn" id="radar-play" type="button" aria-label="Pause radar loop" title="Pause radar loop" data-testid="button-radar-play"></button>
+      </div>
+      <div class="radar-map" id="radar-map" data-testid="img-radar"></div>
+      <p class="radar-msg" id="radar-msg" hidden></p>
+    </section>
+  </main>
+</div>
+
+<div class="sheet-back" id="loc-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="loc-title">
+    <div class="sheet-head"><h2 id="loc-title">Choose a place</h2><button class="icon-btn" type="button" data-close aria-label="Close" data-testid="button-close-location"></button></div>
+    <form id="loc-form" class="loc-form" autocomplete="off">
+      <label for="loc-input">Postcode or town</label>
+      <div class="loc-field">
+        <input id="loc-input" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="IG1 4AB or Epping" data-testid="input-location">
+        <button class="btn primary" type="submit" data-testid="button-search">Search</button>
+      </div>
+    </form>
+    <p class="loc-msg" id="loc-msg" role="status" data-testid="status-location"></p>
+    <ul class="loc-results" id="loc-results" role="list" data-testid="list-results"></ul>
+    <div class="loc-actions">
+      <button class="btn" id="gps-btn" type="button" data-testid="button-gps"></button>
+      <button class="btn" id="home-btn" type="button" data-testid="button-home"></button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="rain-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rain-title">
+    <div class="sheet-head"><h2 id="rain-title">Rain</h2><button class="icon-btn" type="button" data-close aria-label="Close" data-testid="button-close-rain"></button></div>
+    <div id="rain-body"></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="ai-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ai-title">
+    <div class="sheet-head"><h2 id="ai-title">Briefing by Gemini</h2><button class="icon-btn" type="button" data-close aria-label="Close" data-testid="button-close-ai"></button></div>
+    <div id="ai-body"></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="rules-sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="sheet-head"><h2 id="rules-title">How it works</h2><button class="icon-btn" type="button" data-close aria-label="Close" data-testid="button-close-rules"></button></div>
+    <div class="rules">
+      <h3>Forecast</h3>
+      <p>The chart, the header and the 7-day strip use <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>’s best blend for your location, refreshed every 15 minutes.</p>
+      <h3>Rain widget</h3>
+      <p>The tile in the header says whether it is raining and when it starts or stops, with a bar for each of the next 12 hours. Times come from the hourly forecast, so they are right to about an hour. An hour counts as wet from 0.2 mm when the chance is 30% or more, or from 0.5 mm whatever the chance.</p>
+      <p>It also reads the newest radar picture at your place: rain over you, the nearest rain within 30 km, or clear. Radar is what is falling now; it can show rain the forecast missed. Tap the tile for totals.</p>
+      <h3>Model comparison</h3>
+      <p>Five weather models are shown side by side for the day on the chart: ECMWF (European centre), UKMO (UK Met Office), ICON (Germany), Météo-France and GFS (USA). The shaded band on the chart is the range of their temperatures. Refreshed once an hour.</p>
+      <p>Models reach different distances ahead, so later days show fewer of them. A model counts as wet for a day from 0.5 mm of rain.</p>
+      <h3>Agreement</h3>
+      <p>Agree: highs within 2°, the same answer on rain, gusts within 15 km/h. Disagree: highs more than 4° apart, a real split on rain, or gusts more than 30 km/h apart. Anything between reads as mostly agree.</p>
+      <h3>Briefing</h3>
+      <p>The headline and summary are written by fixed rules from the forecast numbers. Add a Google Gemini API key and Gemini writes them instead, about once an hour; the app goes back to the built-in summary whenever Gemini does not answer.</p>
+      <h3>Data</h3>
+      <p>Forecast and models: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Radar: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a>. Postcodes: <a href="https://postcodes.io/" target="_blank" rel="noopener noreferrer">postcodes.io</a>. Icons: Lucide.</p>
+    </div>
+  </div>
+</div>
+
+<script>window.__API_BASE__ = './ai.php';</script>
+<script src="./icons.js?v=17"></script>
+<script src="./assets/leaflet/leaflet.js"></script>
+<script src="./forecast.js?v=17"></script>
+<script src="./engine.js?v=17"></script>
+<script src="./app.js?v=17"></script>
+</body>
+</html>
